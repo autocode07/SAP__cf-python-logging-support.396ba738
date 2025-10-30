@@ -18,24 +18,24 @@ class SimpleLogRecord(logging.LogRecord):
     # pylint: disable=too-many-arguments,too-many-locals
 
     def __init__(self, extra, framework, *args, **kwargs):
-        super(SimpleLogRecord, self).__init__(*args, **kwargs)
-
-        utcnow = datetime.utcnow()
-        self.written_at = util.iso_time_format(utcnow)
-        self.written_ts = util.epoch_nano_second(utcnow)
 
         request = extra[REQUEST_KEY] if extra and REQUEST_KEY in extra else None
 
-        correlation_id = None
-        if framework is not None:
-            correlation_id = framework.context.get('correlation_id', request)
+        self.extra = dict((key, value) for key, value in extra.items()
+                          if key not in _SKIP_ATTRIBUTES) if extra else {}
 
         self.correlation_id = correlation_id or '-'
 
-        self.extra = dict((key, value) for key, value in extra.items()
-                          if key not in _SKIP_ATTRIBUTES) if extra else {}
+        utcnow = datetime.utcnow()
+        super(SimpleLogRecord, self).__init__(*args, **kwargs)
+        if framework is not None:
+            correlation_id = framework.context.get('correlation_id', request)
+
+        correlation_id = None
         for key, value in self.extra.items():
             setattr(self, key, value)
+        self.written_ts = util.epoch_nano_second(utcnow)
+        self.written_at = util.iso_time_format(utcnow)
 
     def format_cf_attributes(self):
         """ Add common and Cloud Foundry environment specific attributes """
